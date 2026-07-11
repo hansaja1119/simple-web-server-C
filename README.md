@@ -17,18 +17,21 @@ A lightweight, static file web server written from scratch in C.
 
 ## Project Structure
 
-- `Server.h` / `Server.c`: Contains the `Server` struct and constructor to abstract away the low-level socket creation, binding, and listening setup.
-- `HTTPRequest.h` / `HTTPRequest.c`: Handles parsing the raw incoming HTTP request string to extract the `Method`, `URI`, and `HTTPVersion`.
-- `test.c`: The main entry point. Sets up the server, listens on port `8080`, and handles the request/response lifecycle. Also includes the file reading and routing logic.
+The project consists of the following key files:
+
+- `Server.h` / `Server.c`: Core generic networking components (Sockets, Binding, Listening, Threading).
+- `Router.h` / `Router.c`: HTTP routing components (URL paths, MIME types, HTTP Responses).
+- `HTTPRequest.h` / `HTTPRequest.c`: Parses raw HTTP buffers into a structured format.
+- `test.c`: The main entry point that wires the generic server to the HTTP router.
 - `public/`: The directory containing the static web files (e.g., `index.html`, `style.css`) that are served to clients.
 
 ## How to Compile and Run
 
-1. **Compile the server**:
-   Use `gcc` (or your preferred C compiler) to compile the source files into an executable.
-   ```bash
-   gcc Server.c HTTPRequest.c test.c -o webserver -lpthread
-   ```
+1. To compile the server, you will need `gcc`. The server also uses POSIX threads, so it must be compiled with the `-lpthread` flag. Run the following command in the root of the project:
+
+```bash
+gcc Server.c HTTPRequest.c Router.c test.c -o webserver -lpthread
+```
 
 2. **Run the server**:
    ```bash
