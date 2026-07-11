@@ -1,8 +1,37 @@
 #include "Server.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <pthread.h>
+#include <unistd.h>
 
-struct Server server_constructor(int domain, int service, int protocol, u_long interface, int port, int backlog, void (*launch)(struct Server *))
+void server_launch(struct Server *server) {
+    while (1) {
+        printf("Waiting for connections...\n");
+        
+        struct sockaddr_in client_address;
+        socklen_t client_len = sizeof(client_address);
+        int new_socket = accept(server->socket, (struct sockaddr *)&client_address, &client_len);
+        
+        if (new_socket < 0) {
+            perror("Accept failed");
+            continue;
+        }
+
+        int *new_socket_ptr = malloc(sizeof(int));
+        *new_socket_ptr = new_socket;
+
+        pthread_t thread_id;
+        if (pthread_create(&thread_id, NULL, server->handler, new_socket_ptr) != 0) {
+            perror("Could not create thread");
+            close(new_socket);
+            free(new_socket_ptr);
+        } else {
+            pthread_detach(thread_id);
+        }
+    }
+}
+
+struct Server server_constructor(int domain, int service, int protocol, u_long interface, int port, int backlog, void *(*handler)(void *))
 {
     struct Server server;
 
@@ -42,7 +71,8 @@ struct Server server_constructor(int domain, int service, int protocol, u_long i
         exit(1);
     }
 
-    server.launch = launch;
+    server.handler = handler;
+    server.launch = server_launch;
 
     return server;
-};
+}
