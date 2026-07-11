@@ -24,6 +24,12 @@ struct Server server_constructor(int domain, int service, int protocol, u_long i
         exit(1);
     }
 
+    int opt = 1;
+    if (setsockopt(server.socket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt))) {
+        perror("setsockopt SO_REUSEADDR failed");
+        exit(1);
+    }
+
     if ((bind(server.socket, (struct sockaddr *)&server.address, sizeof(server.address))) < 0)
     {
         perror("bind failed");
