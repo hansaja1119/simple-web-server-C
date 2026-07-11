@@ -14,8 +14,15 @@ const char *get_content_type(const char *path) {
         if (strcmp(ext, ".html") == 0) return "text/html";
         if (strcmp(ext, ".css") == 0) return "text/css";
         if (strcmp(ext, ".js") == 0) return "application/javascript";
+        if (strcmp(ext, ".png") == 0) return "image/png";
+        if (strcmp(ext, ".jpg") == 0 || strcmp(ext, ".jpeg") == 0) return "image/jpeg";
+        if (strcmp(ext, ".gif") == 0) return "image/gif";
+        if (strcmp(ext, ".ico") == 0) return "image/x-icon";
+        if (strcmp(ext, ".svg") == 0) return "image/svg+xml";
+        if (strcmp(ext, ".json") == 0) return "application/json";
+        if (strcmp(ext, ".txt") == 0) return "text/plain";
     }
-    return "text/plain";
+    return "application/octet-stream";
 }
 
 void *handle_client(void *client_socket_ptr) {
@@ -27,6 +34,9 @@ void *handle_client(void *client_socket_ptr) {
     tv.tv_sec = 5;
     tv.tv_usec = 0;
     setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, (const char*)&tv, sizeof tv);
+    
+    // Set send timeout to prevent slow client writes from hanging threads
+    setsockopt(client_socket, SOL_SOCKET, SO_SNDTIMEO, (const char*)&tv, sizeof tv);
 
     char buffer[30000];
     memset(buffer, 0, sizeof(buffer));
@@ -78,11 +88,6 @@ void *handle_client(void *client_socket_ptr) {
 
                     printf("[LOG] Serving file: %s (Size: %ld bytes)\n", filepath, fsize);
 
-                    // Read file into memory
-                    char *file_buffer = malloc(fsize + 1);
-                    fread(file_buffer, 1, fsize, f);
-                    fclose(f);
-
                     char header[512];
                     snprintf(header, sizeof(header), 
                              "HTTP/1.1 200 OK\r\n"
@@ -92,10 +97,14 @@ void *handle_client(void *client_socket_ptr) {
                              get_content_type(filepath), fsize);
                     
                     write(client_socket, header, strlen(header));
-                    // Send File Content
-                    write(client_socket, file_buffer, fsize);
                     
-                    free(file_buffer);
+                    // Stream the file in 8KB chunks instead of loading it all into RAM
+                    char file_chunk[8192];
+                    size_t bytes_to_read;
+                    while ((bytes_to_read = fread(file_chunk, 1, sizeof(file_chunk), f)) > 0) {
+                        write(client_socket, file_chunk, bytes_to_read);
+                    }
+                    fclose(f);
                 } else {
                     printf("[LOG] ERROR: File not found: %s. 404 Not Found.\n", filepath);
                     char *not_found = 
