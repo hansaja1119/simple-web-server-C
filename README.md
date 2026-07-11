@@ -7,8 +7,13 @@ A lightweight, static file web server written from scratch in C.
 - **Socket Programming**: Implements standard POSIX socket APIs to listen for and accept incoming TCP connections.
 - **HTTP Request Parsing**: Reads raw HTTP requests and parses out the HTTP Method, URI, and HTTP Version.
 - **Static File Serving**: Maps requested URIs to files in the local `public` directory and serves them.
-- **MIME Type Support**: Automatically detects file extensions (like `.html`, `.css`, and `.js`) and sets the correct `Content-Type` header for the browser.
+- **MIME Type Support**: Automatically detects file extensions (including `.html`, `.css`, `.js`, `.png`, `.jpg`, `.gif`, `.ico`, `.svg`, `.json`, and `.txt`) and sets the correct `Content-Type` header for the browser.
 - **404 Handling**: Gracefully responds with a `404 Not Found` page when a requested file does not exist.
+- **400 Handling**: Gracefully responds with a `400 Bad Request` page when a malformed request is detected.
+- **Multithreading**: Handles multiple client connections concurrently using threads.
+- **Basic Denial of Service (DoS) Protection**: Implements a timeout for receiving the request to prevent Slowloris attacks.
+- **Security**: Implements basic security measures to prevent path traversal vulnerabilities.
+- **Memory Optimization**: Streams the file in 8KB chunks instead of loading it all into RAM.
 
 ## Project Structure
 
@@ -22,7 +27,7 @@ A lightweight, static file web server written from scratch in C.
 1. **Compile the server**:
    Use `gcc` (or your preferred C compiler) to compile the source files into an executable.
    ```bash
-   gcc Server.c HTTPRequest.c test.c -o webserver
+   gcc Server.c HTTPRequest.c test.c -o webserver -lpthread
    ```
 
 2. **Run the server**:
@@ -38,5 +43,4 @@ A lightweight, static file web server written from scratch in C.
 
 ## Limitations and Future Improvements
 
-- Currently single-threaded; it processes one request at a time sequentially. Future updates could implement multithreading (`pthread`) or multiprocessing (`fork()`) to handle concurrent clients.
-- Currently, basic memory management is implemented, but handling edge cases with malformed requests could be improved for better security and stability.
+- The server uses `pthread` to handle concurrent users dynamically. However, since there is no thread pooling, a massive spike in users could overwhelm the system resources by creating too many threads at once. A future improvement would be implementing a fixed-size Thread Pool.
