@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <sys/time.h>
 #include <sys/socket.h>
+#include <arpa/inet.h>
 #include "Server.h"
 #include "HTTPRequest.h"
 
@@ -42,9 +43,18 @@ void *handle_client(void *client_socket_ptr) {
     memset(buffer, 0, sizeof(buffer));
     int bytes_read = read(client_socket, buffer, sizeof(buffer) - 1);
     
+    // Get client IP
+    struct sockaddr_in client_addr;
+    socklen_t addr_len = sizeof(client_addr);
+    char *client_ip = "Unknown";
+    if (getpeername(client_socket, (struct sockaddr *)&client_addr, &addr_len) == 0) {
+        client_ip = inet_ntoa(client_addr.sin_addr);
+    }
+    
     if (bytes_read > 0) {
-        printf("\n--- New Request ---\n");
+        printf("\n--- New Request from %s ---\n", client_ip);
         
+        // Parse the request
         struct HTTPRequest req = http_request_constructor(buffer);
 
         if (req.Method == -1 || req.URI == NULL) {
@@ -118,10 +128,10 @@ void *handle_client(void *client_socket_ptr) {
             free(req.URI);
         }
     } else if (bytes_read == -1) {
-        printf("\n--- New Request ---\n");
+        printf("\n--- New Request from %s ---\n", client_ip);
         printf("[LOG] Timeout: Client did not send data within 5 seconds. Dropping connection.\n");
     } else {
-        printf("\n--- New Request ---\n");
+        printf("\n--- New Request from %s ---\n", client_ip);
         printf("[LOG] Client disconnected without sending data.\n");
     }
     
@@ -131,12 +141,13 @@ void *handle_client(void *client_socket_ptr) {
 
 void launch(struct Server *server)
 {
-    int addrlen = sizeof(server->address);
-
     while (1)
     {
         printf("Waiting for connections...\n");
-        int new_socket = accept(server->socket, (struct sockaddr *)&server->address, (socklen_t *)&addrlen);
+        
+        struct sockaddr_in client_address;
+        socklen_t client_len = sizeof(client_address);
+        int new_socket = accept(server->socket, (struct sockaddr *)&client_address, &client_len);
         
         if (new_socket < 0) {
             perror("Accept failed");
