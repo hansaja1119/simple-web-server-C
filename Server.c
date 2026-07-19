@@ -4,7 +4,42 @@
 #include <pthread.h>
 #include <unistd.h>
 
+int *client_queue[QUEUE_SIZE];
+int queue_head = 0;
+int queue_tail = 0;
+int queue_count = 0;
+pthread_mutex_t queue_mutex = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t queue_cond = PTHREAD_COND_INITIALIZER;
+pthread_cond_t queue_full_cond = PTHREAD_COND_INITIALIZER;
+
+void *worker_loop(void *arg) {
+    struct Server *server = (struct Server *)arg;
+    while (1) {
+        int *client_socket_ptr = NULL;
+        pthread_mutex_lock(&queue_mutex);
+        while (queue_count == 0) {
+            pthread_cond_wait(&queue_cond, &queue_mutex);
+        }
+        client_socket_ptr = client_queue[queue_head];
+        queue_head = (queue_head + 1) % QUEUE_SIZE;
+        queue_count--;
+        pthread_cond_signal(&queue_full_cond);
+        pthread_mutex_unlock(&queue_mutex);
+
+        if (client_socket_ptr != NULL) {
+            server->handler(client_socket_ptr);
+        }
+    }
+    return NULL;
+}
+
 void server_launch(struct Server *server) {
+    pthread_t thread_pool[THREAD_POOL_SIZE];
+    for (int i = 0; i < THREAD_POOL_SIZE; i++) {
+        pthread_create(&thread_pool[i], NULL, worker_loop, (void *)server);
+        pthread_detach(thread_pool[i]);
+    }
+
     while (1) {
         printf("Waiting for connections...\n");
         
@@ -20,14 +55,15 @@ void server_launch(struct Server *server) {
         int *new_socket_ptr = malloc(sizeof(int));
         *new_socket_ptr = new_socket;
 
-        pthread_t thread_id;
-        if (pthread_create(&thread_id, NULL, server->handler, new_socket_ptr) != 0) {
-            perror("Could not create thread");
-            close(new_socket);
-            free(new_socket_ptr);
-        } else {
-            pthread_detach(thread_id);
+        pthread_mutex_lock(&queue_mutex);
+        while (queue_count == QUEUE_SIZE) {
+            pthread_cond_wait(&queue_full_cond, &queue_mutex);
         }
+        client_queue[queue_tail] = new_socket_ptr;
+        queue_tail = (queue_tail + 1) % QUEUE_SIZE;
+        queue_count++;
+        pthread_cond_signal(&queue_cond);
+        pthread_mutex_unlock(&queue_mutex);
     }
 }
 

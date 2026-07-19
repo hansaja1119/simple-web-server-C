@@ -4,6 +4,9 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
+#define THREAD_POOL_SIZE 20
+#define QUEUE_SIZE 100
+
 struct Server
 {
     int domain;
