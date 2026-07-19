@@ -28,29 +28,37 @@ int method_selector(char *method)
 struct HTTPRequest http_request_constructor(char *request_string)
 {
     struct HTTPRequest request;
-    char requested[strlen(request_string)]
+    request.Method = -1; // Default/invalid
+    request.URI = NULL;
+    request.HTTPVersion = 0.0;
+
+    char *requested = malloc(strlen(request_string) + 1);
+    if (!requested) return request;
     strcpy(requested, request_string);
 
-    for(int i=0; i < strlen(requested) - 2; i++){
-        if(requested[i] == '\n' && requested[i+1] == '\n'){
-            requested[i+1] = '|';
+    // Get the first line
+    char *request_line = strtok(requested, "\r\n");
+    if (request_line) {
+        char *method = strtok(request_line, " ");
+        if (method) {
+            request.Method = method_selector(method);
+        }
+
+        char *URI = strtok(NULL, " ");
+        if (URI) {
+            request.URI = malloc(strlen(URI) + 1);
+            strcpy(request.URI, URI);
+        }
+
+        char *HTTPVersion = strtok(NULL, " ");
+        if (HTTPVersion) {
+            HTTPVersion = strchr(HTTPVersion, '/');
+            if (HTTPVersion) {
+                request.HTTPVersion = atof(HTTPVersion + 1);
+            }
         }
     }
-    
-    char *request_line = strtok(requested, "\n");
-    char *header_fields = strtok(NULL, "|");
-    char *body = strtok(NULL, "");
 
-    char *method = strtok(request_line, " ");
-    request.Method = method_selector(method);
-
-    char *URI = strtok(NULL, " ");
-    request.URI = URI;
-
-    char *HTTPVersion = strtok(NULL, " ");
-    HTTPVersion = strtok(HTTPVersion, "/");
-    HTTPVersion = strtok(NULL, "/");
-    request.HTTPVersion = atof(HTTPVersion);
-    
+    free(requested);
     return request;
 }

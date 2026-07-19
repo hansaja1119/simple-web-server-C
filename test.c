@@ -1,33 +1,28 @@
 #include <stdio.h>
-#include <string.h>
-#include <unistd.h>
+#include <signal.h>
 #include "Server.h"
+#include "Router.h"
 
-void launch(struct Server *server)
-{
-    char buffer[30000];
-    char *hello =
-        "HTTP/1.1 200 OK\n"
-        "Content-Type: text/html\n"
-        "Connection: Closed\n\n"
-        "<html><body><h1>Hello World</h1></body></html>";
-    int addrlen = sizeof(server->address);
-    int new_socekt;
+struct Server *global_server = NULL;
 
-    while (1)
-    {
-        printf("Waiting for connections...\n");
-        new_socekt = accept(server->socket, (struct sockaddr *)&server->address, (socklen_t *)&addrlen);
-        read(new_socekt, buffer, 30000);
-        printf("%s\n", buffer);
-        write(new_socekt, hello, strlen(hello));
-        close(new_socekt);
+void handle_sigint(int sig) {
+    if (global_server != NULL) {
+        printf("\nCaught signal %d (SIGINT). Initiating graceful shutdown...\n", sig);
+        server_shutdown(global_server->socket);
     }
 }
 
 int main()
 {
-    struct Server server = server_constructor(AF_INET, SOCK_STREAM, 0, INADDR_ANY, 8080, 10, launch);
+    // Set up signal handler
+    signal(SIGINT, handle_sigint);
+
+    // Initialize server and pass the handle_client router function
+    struct Server server = server_constructor(AF_INET, SOCK_STREAM, 0, INADDR_ANY, 8080, 10, handle_client);
+    global_server = &server;
+    
+    // Start the server loop
     server.launch(&server);
+    
     return 0;
 }
