@@ -10,10 +10,11 @@ A lightweight, static file web server written from scratch in C.
 - **MIME Type Support**: Automatically detects file extensions (including `.html`, `.css`, `.js`, `.png`, `.jpg`, `.gif`, `.ico`, `.svg`, `.json`, and `.txt`) and sets the correct `Content-Type` header for the browser.
 - **404 Handling**: Gracefully responds with a `404 Not Found` page when a requested file does not exist.
 - **400 Handling**: Gracefully responds with a `400 Bad Request` page when a malformed request is detected.
-- **Multithreading**: Handles multiple client connections concurrently using threads.
+- **Multithreading**: Handles multiple client connections concurrently using a fixed-size thread pool to improve performance and prevent resource exhaustion.
 - **Basic Denial of Service (DoS) Protection**: Implements a timeout for receiving the request to prevent Slowloris attacks.
 - **Security**: Implements basic security measures to prevent path traversal vulnerabilities.
 - **Memory Optimization**: Streams the file in 8KB chunks instead of loading it all into RAM.
+- **Graceful Shutdown**: Implements a signal handler to gracefully shut down the server when interrupted.
 
 ## Project Structure
 
@@ -43,7 +44,3 @@ gcc Server.c HTTPRequest.c Router.c test.c -o webserver -lpthread
    Open a web browser and navigate to:
    - `http://localhost:8080/` (Serves `public/index.html`)
    - `http://localhost:8080/test.html` (Serves `public/test.html`)
-
-## Limitations and Future Improvements
-
-- The server uses `pthread` to handle concurrent users dynamically. However, since there is no thread pooling, a massive spike in users could overwhelm the system resources by creating too many threads at once. A future improvement would be implementing a fixed-size Thread Pool.
